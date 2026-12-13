@@ -1,8 +1,12 @@
-# STM32F446 Bare-Metal Examples
+# Learning Bare-Metal STM32
 
-Register-level C examples for the **STM32F446ZE** (Cortex-M4). They use no HAL, no LL drivers and no RTOS.
-Each example configures the peripheral by writing to its registers directly, so you can see exactly what
-the vendor libraries would normally do for you.
+This is a record of how I learned bare-metal programming on an **STM32F446ZE** (Cortex-M4) in late 2023.
+I wrote every exercise against the registers directly, with no HAL, no LL drivers and no RTOS. The goal was to
+understand what the vendor libraries do for you before relying on them.
+
+The exercises are learning code, not a reusable driver library. They show how my understanding grew
+step by step: from casting raw addresses to pointers, to struct overlays, to the CMSIS headers, to a small
+UART driver split into its own module.
 
 > **Where is the code?**
 > The source lives on the [`stm32`](https://github.com/Isamd4/baremetal/tree/stm32) branch. `main` only holds this overview.
@@ -29,9 +33,9 @@ the vendor libraries would normally do for you.
 
 ---
 
-## Examples
+## What I worked through
 
-They are listed in learning order. Each one builds on the previous one.
+The exercises are in the order I did them. Each one builds on the one before.
 
 ### 1. Raw registers
 
