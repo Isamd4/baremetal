@@ -1,25 +1,99 @@
-STM32 Bare-metal Code Repository
+# STM32F446 Bare-Metal Examples
 
-Welcome to the STM32 Bare-metal Code Repository! This repository contains bare-metal code examples for STM32 microcontrollers, aimed at providing a foundation for developing embedded applications without an operating system.
+Register-level C examples for the **STM32F446ZE** (Cortex-M4). They use no HAL, no LL drivers and no RTOS.
+Each example configures the peripheral by writing to its registers directly, so you can see exactly what
+the vendor libraries would normally do for you.
 
-Examples Overview
+> **Where is the code?**
+> The source lives on the [`stm32`](https://github.com/Isamd4/baremetal/tree/stm32) branch. `main` only holds this overview.
+>
+> ```sh
+> git clone -b stm32 https://github.com/Isamd4/baremetal.git
+> ```
 
-02_gpio_output: Demonstrates GPIO configuration for output.
+---
 
-03_gpio_bit_set_reset: Illustrates the use of bit set/reset operations for GPIO.
+## Hardware
 
-04_gpio_input_driver: Shows how to implement a GPIO input driver.
+| Item         | Value                                                          |
+| ------------ | -------------------------------------------------------------- |
+| MCU          | STM32F446ZETx (Cortex-M4F, 512 KB flash, 128 KB RAM)            |
+| Board        | Nucleo-144 style board (NUCLEO-F446ZE)                          |
+| LED          | User LED on **PB7**                                             |
+| Button       | User button on **PC13**                                         |
+| UART         | **USART2**: TX on **PA2** (AF7), 115200 8N1                      |
+| Clock        | Default 16 MHz HSI with no PLL setup; APB1 = 16 MHz             |
 
-05_uart_tx: Example of UART transmission.
+> On Nucleo-144 boards the ST-LINK virtual COM port is wired to USART3, not USART2.
+> To see the UART output, connect a USB-to-serial adapter to PA2 (and GND).
 
-06_uart_printf: Demonstrates UART transmission using printf.
+---
 
-07_uart_modular: Modular UART communication setup.
+## Examples
 
-08_uart_rx: Example showcasing UART reception.
+They are listed in learning order. Each one builds on the previous one.
 
-0_led_toggle_addr: LED toggle using memory address manipulation.
+### 1. Raw registers
 
-0_led_toggle_struct: LED toggle using register structure access.
+| Example               | What it teaches                                                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `0_led_toggle_addr`   | Blinks PB7 using only `#define`d addresses: peripheral base → AHB1 → RCC / GPIOB → register offsets, accessed through `volatile` pointer casts. |
+| `0_led_toggle_struct` | The same blink, but with hand-written `GPIO_STRUCT` / `RCC_STRUCT` overlays. This shows how CMSIS-style `GPIOB->ODR` access works under the hood. |
 
-Additionally, the headers/CMSIS directory contains CMSIS headers utilized across the examples.
+### 2. GPIO with CMSIS headers
+
+| Example                 | What it teaches                                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `02_gpio_output`        | Switches to the vendor `stm32f446xx.h` definitions and toggles PB7 through `ODR` (read-modify-write).      |
+| `03_gpio_bit_set_reset` | Drives PB7 through `BSRR`, which sets and resets bits atomically without read-modify-write.               |
+| `04_gpio_input_driver`  | Reads PC13 from `IDR` and mirrors its level onto the PB7 LED. The LED is on while PC13 reads low.          |
+
+### 3. UART
+
+| Example           | What it teaches                                                                                                                                             |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `05_uart_tx`      | Brings up USART2 TX: GPIOA clock, PA2 alternate-function mode (AF7), USART2 clock, baud rate (`BRR = (f_pclk + baud/2) / baud`) and `CR1` TE/UE. Sends `'M'` repeatedly. |
+| `06_uart_printf`  | Overrides `__io_putchar()` so that newlib's `printf()` writes to USART2.                                                                                      |
+| `07_uart_modular` | Moves the UART driver into `Inc/uart.h` and `Src/uart.c`, which leaves `main.c` with only application code.                                                  |
+
+### Shared code
+
+`headers/CMSIS/` contains the ARM CMSIS core headers and the ST STM32F4xx device headers (`stm32f446xx.h`). Every example from `02_` onward uses them.
+
+---
+
+## Project layout
+
+Each example is a separate STM32CubeIDE project with the same layout:
+
+```
+NN_example_name/
+├── Src/                      main.c, syscalls.c, sysmem.c (+ driver .c files)
+├── Inc/                      driver headers (07_ and later)
+├── Startup/                  startup_stm32f446zetx.s   (vector table + Reset_Handler)
+├── STM32F446ZETX_FLASH.ld    linker script (run from flash)
+└── STM32F446ZETX_RAM.ld      linker script (run from RAM)
+```
+
+---
+
+## Building and flashing
+
+You need [STM32CubeIDE](https://www.st.com/en/development-tools/stm32cubeide.html), which bundles `arm-none-eabi-gcc` and the ST-LINK debugger.
+
+1. Check out the `stm32` branch and open the repository folder as a CubeIDE **workspace**.
+2. Run **File → Import → Existing Projects into Workspace** and select the example folders.
+3. **Fix the include paths.** The projects currently point at an absolute path
+   (`/home/isamd/Documents/Stm32f446_Baremetal_Workspace/headers/...`). In
+   *Project → Properties → C/C++ Build → Settings → MCU GCC Compiler → Include paths*,
+   replace it with `${workspace_loc}/headers/CMSIS/Include` and
+   `${workspace_loc}/headers/CMSIS/Device/ST/STM32F4xx/Include`.
+4. Build (`Ctrl+B`), then run it with the included `*.launch` debug configuration.
+
+---
+
+## References
+
+- [STM32F446 Reference Manual (RM0390)](https://www.st.com/resource/en/reference_manual/rm0390-stm32f446xx-advanced-armbased-32bit-mcus-stmicroelectronics.pdf): register maps used throughout
+- [STM32F446xC/E Datasheet](https://www.st.com/resource/en/datasheet/stm32f446mc.pdf): pinout and alternate-function table
+- [Nucleo-144 User Manual (UM1974)](https://www.st.com/resource/en/user_manual/um1974-stm32-nucleo144-boards-mb1137-stmicroelectronics.pdf): board wiring
